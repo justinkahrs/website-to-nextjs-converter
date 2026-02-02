@@ -25,15 +25,18 @@ class NextJSGenerator {
       const urlObj = new URL(url);
       let pathname = urlObj.pathname;
 
+      // Remove trailing slash
       if (pathname.endsWith('/')) {
         pathname = pathname.slice(0, -1);
       }
 
+      // If empty or root, use index page
       if (pathname === '' || pathname === '/') {
         return '/page';
       }
 
-      if (pathname === '/home') {
+      // Check if this is the homepage
+      if (pathname === this.data.pages[0].url.replace(this.data.baseUrl, '')) {
         return '/page';
       }
 
@@ -84,7 +87,6 @@ class NextJSGenerator {
 
     if (homepage && homepage.navLinks) {
       return homepage.navLinks
-        .filter(link => !link.url.includes('/students/'))
         .map(link => ({
           label: link.text,
           href: this.getHrefFromUrl(link.url),
@@ -92,21 +94,14 @@ class NextJSGenerator {
         }));
     }
 
-    const mainPages = [
-      { url: '/', text: 'Home' },
-      { url: '/about-suzuki/', text: 'About Suzuki' },
-      { url: '/about-susan/', text: 'About Susan' },
-      { url: '/program/', text: 'Program' },
-      { url: '/contact/', text: 'Contact' }
-    ];
+    // Generate navigation from actual pages
+    const navPages = this.data.pages.map(page => ({
+      label: this.getPageTitle(page.url),
+      href: this.getHrefFromUrl(page.url),
+      isActive: false
+    }));
 
-    return mainPages
-      .filter(p => this.data.pages.some(page => page.url.includes(p.url) || page.url.endsWith(p.url)))
-      .map(p => ({
-        label: p.text,
-        href: this.getHrefFromUrl(p.url),
-        isActive: false
-      }));
+    return navPages;
   }
 
   async generateProject() {
@@ -226,16 +221,7 @@ class NextJSGenerator {
     const nextConfig = `/** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'grsuzukipiano-cdn.fxbrt.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'grsuzukipiano.com',
-      },
-    ],
+    remotePatterns: [],
   },
 };
 
@@ -296,12 +282,16 @@ export default config;
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --primary: #3b82f6;
+  --primary-dark: #2563eb;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
+    --background: #0f0a0a;
     --foreground: #ededed;
+    --primary: #60a5fa;
+    --primary-dark: #3b82f6;
   }
 }
 
@@ -317,18 +307,18 @@ body {
   }
 }
 
-.piano-gradient {
-  background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 50%, #1e3a5f 100%);
+.hero-gradient {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
 }
 
-.piano-card {
+.content-card {
   background: white;
   border-radius: 8px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.piano-card:hover {
+.content-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 12px rgba(0, 0, 0, 0.15);
 }
@@ -428,16 +418,17 @@ export default function Page() {
 
   generateHomepageContent(page, sections) {
     const introText = this.extractIntroText(sections);
+    const siteTitle = this.data.siteName || this.data.pages[0]?.title || 'Welcome';
 
     return `
-      <section className="piano-gradient text-white py-20">
+      <section className="hero-gradient text-white py-20">
         <div className="container mx-auto px-4">
           <div className="max-w-3xl">
             <h1 className="text-4xl md:text-6xl font-bold mb-6">
-              Welcome to Grand Rapids Suzuki Piano
+              ${this.escapeForJsx(siteTitle)}
             </h1>
             ${introText ? `<p className="text-xl md:text-2xl mb-6 leading-relaxed">
-              {${this.escapeForJsx(introText)}}
+              ${this.escapeForJsx(introText)}
             </p>` : ''}
 
             <div className="flex flex-wrap gap-4 mt-8">
@@ -445,7 +436,7 @@ export default function Page() {
                 href="/program"
                 className="bg-white text-blue-900 px-8 py-3 rounded-lg font-semibold hover:bg-blue-50 transition"
               >
-                Learn more about our Program!
+                Learn More
               </a>
             </div>
           </div>
@@ -462,9 +453,9 @@ export default function Page() {
 
       <section className="bg-gray-100 py-16">
         <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold mb-4">Ready to Start Your Musical Journey?</h2>
+          <h2 className="text-3xl font-bold mb-4">Ready to Get Started?</h2>
           <p className="text-gray-600 mb-8 max-w-2xl mx-auto">
-            Contact Susan Crosser today to schedule your first lesson and discover the joy of music through the Suzuki method.
+            Contact us today to schedule your first lesson and discover joy of music.
           </p>
           <a
             href="/contact"
@@ -483,10 +474,10 @@ export default function Page() {
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto">
             <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-8">
-              {${this.escapeForJsx(pageTitle)}}
+              ${this.escapeForJsx(pageTitle)}
             </h1>
 
-            <div className="bg-white rounded-lg shadow-lg p-8">
+            <div className="bg-white rounded-lg shadow-lg p-8 content-card">
               ${this.generateSectionsContent(sections)}
             </div>
           </div>
@@ -529,7 +520,7 @@ export default function Page() {
         const headingClass = level === 1 ? 'text-3xl' : level === 2 ? 'text-2xl' : level === 3 ? 'text-xl' : 'text-lg';
 
         heading = `<h${level} className="${headingClass} font-bold text-gray-900 mb-4 mt-8">
-          {${this.escapeForJsx(section.text)}}
+          ${this.escapeForJsx(section.text)}
         </h${level}>`;
       }
 
@@ -555,7 +546,7 @@ export default function Page() {
             return '';
           }
           return `<p className="text-gray-700 leading-relaxed mb-4">
-            {${this.escapeForJsx(item.text)}}
+            ${this.escapeForJsx(item.text)}
           </p>`;
         }
         return '';
@@ -565,7 +556,7 @@ export default function Page() {
             !item.text.includes('Home Page') &&
             !item.text.includes('Skip to')) {
           return `<li className="text-gray-700 ml-6 list-disc mb-2">
-            {${this.escapeForJsx(item.text)}}
+            ${this.escapeForJsx(item.text)}
           </li>`;
         }
         return '';
@@ -585,7 +576,7 @@ export default function Page() {
         const href = this.getHrefFromUrl(item.url);
         if (item.text && item.text.length > 20 && !item.text.includes('Home Page')) {
           return `<a href="${href}" className="text-blue-600 hover:text-blue-800 underline">
-            {${this.escapeForJsx(item.text)}}
+            ${this.escapeForJsx(item.text)}
           </a>`;
         }
         return '';
@@ -613,6 +604,8 @@ export default function Page() {
   async generateComponents() {
     console.log('\nGenerating components...');
 
+    const navItems = this.getNavigationPages();
+
     const header = `'use client';
 
 import Link from 'next/link';
@@ -626,15 +619,13 @@ export function Header() {
       <div className="container mx-auto px-4">
         <div className="flex justify-between items-center py-4">
           <Link href="/" className="text-2xl font-bold text-blue-900">
-            GR Suzuki Piano
+            ${this.escapeForJsx(this.data.siteName || 'Site')}
           </Link>
 
           <nav className="hidden md:flex space-x-6">
-            <Link href="/" className="text-base font-medium text-gray-700 hover:text-blue-600">Home</Link>
-            <Link href="/about-suzuki" className="text-base font-medium text-gray-700 hover:text-blue-600">About Suzuki</Link>
-            <Link href="/about-susan" className="text-base font-medium text-gray-700 hover:text-blue-600">About Susan</Link>
-            <Link href="/program" className="text-base font-medium text-gray-700 hover:text-blue-600">Program</Link>
-            <Link href="/contact" className="text-base font-medium text-gray-700 hover:text-blue-600">Contact</Link>
+            ${navItems.map(item => `
+              <Link href="${item.href}" className="text-base font-medium text-gray-700 hover:text-blue-600">${this.escapeForJsx(item.label)}</Link>
+            `).join('')}
           </nav>
 
           <button
@@ -655,11 +646,9 @@ export function Header() {
         {mobileMenuOpen && (
           <nav className="md:hidden pb-4">
             <div className="flex flex-col space-y-2">
-              <Link href="/" className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50" onClick={() => setMobileMenuOpen(false)}>Home</Link>
-              <Link href="/about-suzuki" className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50" onClick={() => setMobileMenuOpen(false)}>About Suzuki</Link>
-              <Link href="/about-susan" className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50" onClick={() => setMobileMenuOpen(false)}>About Susan</Link>
-              <Link href="/program" className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50" onClick={() => setMobileMenuOpen(false)}>Program</Link>
-              <Link href="/contact" className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50" onClick={() => setMobileMenuOpen(false)}>Contact</Link>
+              ${navItems.map(item => `
+                <Link href="${item.href}" className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50" onClick={() => setMobileMenuOpen(false)}>${this.escapeForJsx(item.label)}</Link>
+              `).join('')}
             </div>
           </nav>
         )}
@@ -674,6 +663,26 @@ export function Header() {
       header
     );
 
+    // Extract contact info from scraped data
+    const contactInfo = this.data.pages.find(p => p.title && p.title.toLowerCase().includes('contact'));
+    let contactDetails = null;
+
+    if (contactInfo && contactInfo.content) {
+      const paragraphs = contactInfo.content.filter(c => c.type === 'paragraph' && c.text);
+      const hasPhone = paragraphs.some(p => p.text && /\(?\d{3}\)\s*[-.]?\s*\d{3}[-.]?\d{4}/.test(p.text));
+      const hasEmail = paragraphs.some(p => p.text && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.text));
+      const hasAddress = paragraphs.some(p => p.text && /\d+\s+.*(?:Ave|St|Drive|Road|Blvd|Lane|Way)/i.test(p.text));
+
+      if (hasAddress) {
+        const addressLines = paragraphs.map(p => p.text).filter(t => /\d/.test(t));
+        contactDetails = {
+          address: addressLines.join(' ') || 'Address coming soon',
+          hasPhone,
+          hasEmail
+        };
+      }
+    }
+
     const footer = `export function Footer() {
   return (
     <footer className="bg-gray-900 text-white py-12">
@@ -682,34 +691,35 @@ export function Header() {
           <div>
             <h3 className="text-lg font-bold mb-4">About</h3>
             <p className="text-gray-300">
-              Teaching piano lessons in Grand Rapids, Michigan for over 40 years using the Suzuki method.
+              ${this.escapeForJsx(this.data.description || 'A modern website generated from scraped content.')}
             </p>
           </div>
 
           <div>
             <h3 className="text-lg font-bold mb-4">Contact</h3>
-            <div className="space-y-2 text-gray-300">
-              <p>3838 Cordes Avenue, N.W.</p>
-              <p>Comstock Park, MI 49321</p>
-              <a href="tel:6167844438" className="hover:text-white">(616) 784-4438</a>
-              <a href="mailto:suecrosser@gmail.com" className="hover:text-white">suecrosser@gmail.com</a>
-            </div>
+            ${contactDetails ? `
+              <div className="space-y-2 text-gray-300">
+                ${contactDetails.address ? `<p>${this.escapeForJsx(contactDetails.address)}</p>` : ''}
+                ${contactDetails.hasPhone ? `<p>Phone available</p>` : ''}
+                ${contactDetails.hasEmail ? `<p>Email available</p>` : ''}
+              </div>
+            ` : `
+              <p className="text-gray-300">Contact us for more information.</p>
+            `}
           </div>
 
           <div>
             <h3 className="text-lg font-bold mb-4">Quick Links</h3>
             <ul className="space-y-2 text-gray-300">
-              <li><a href="/" className="hover:text-white">Home</a></li>
-              <li><a href="/about-suzuki" className="hover:text-white">About Suzuki</a></li>
-              <li><a href="/about-susan" className="hover:text-white">About Susan</a></li>
-              <li><a href="/program" className="hover:text-white">Program</a></li>
-              <li><a href="/contact" className="hover:text-white">Contact</a></li>
+              ${navItems.map(item => `
+                <li><a href="${item.href}" className="hover:text-white">${this.escapeForJsx(item.label)}</a></li>
+              `).join('')}
             </ul>
           </div>
         </div>
 
         <div className="border-t border-gray-700 mt-8 pt-8 text-center text-gray-400">
-          <p>&copy; 2026 Grand Rapids Suzuki Piano. All rights reserved.</p>
+          <p>&copy; 2026 ${this.escapeForJsx(this.data.siteName || 'Site')}. All rights reserved.</p>
         </div>
       </div>
     </footer>
@@ -730,5 +740,5 @@ const outputDir = args[1] || './generated-nextjs-site';
 
 const generator = new NextJSGenerator(scrapedDataPath, outputDir);
 generator.loadScrapedData().then(() => {
-  generator.generateProject().catch(console.error);
+  generator.generateProject();
 }).catch(console.error);
