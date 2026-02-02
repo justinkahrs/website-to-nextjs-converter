@@ -1,0 +1,15 @@
+{
+  "name": "website-scraper-nextjs",
+  "version": "1.0.0",
+  "description": "Website scraper and Next.js generator workflow",
+  "type": "module",
+  "scripts": {
+    "scrape": "node scraper.js",
+    "generate": "node generator.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "cheerio": "^1.0.0",
+    "fs-extra": "^11.2.0"
+  }
+}
